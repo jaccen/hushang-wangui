@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>湖上晚归 · 林逋 ｜ 贾伯斯制作</title>
+<style>
+@font-face{font-family:ink;src:url(@FONT@)}
+*{box-sizing:border-box;user-select:none;-webkit-tap-highlight-color:transparent}
+:root{--gold:#ffe1a6;--cream:#fff5dc;--edge:clamp(18px,3.2vw,65px)}
+body{margin:0;background:#132322;color:var(--cream);font:16px "STKaiti","KaiTi",serif;overflow:hidden;touch-action:none}
+button{cursor:pointer;padding:0;color:inherit;background:none;border:none;font:inherit;transition:background .35s,transform .35s,color .35s,border-color .35s}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:5px}
+svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.45;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+.screen,#stage,#veil,#dust,#cover,#shade{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#stage{pointer-events:auto;cursor:grab}#stage:active{cursor:grabbing}
+#cover{object-fit:cover;object-position:50% 50%;transition:opacity 1.15s}
+#shade{background:linear-gradient(90deg,#04131499,transparent 42%),linear-gradient(0deg,#0413128c,transparent 21%);transition:opacity .8s}
+#veil{background:#0d1919;opacity:0;transition:opacity .35s}
+#opening,#hud{transition:opacity .65s}
+#opening{position:absolute;left:15%;top:17%;transform:translateX(-50%);display:grid;justify-items:center;gap:5.2vh}
+#inscription{display:flex;gap:1.5vw;align-items:flex-end}
+h1{font:clamp(56px,min(11.1vh,7.9vw),138px)/1 ink;writing-mode:vertical-rl;letter-spacing:.055em;margin:0;color:#fff4d8;text-shadow:2px 4px 19px #1a140878}
+.by{display:flex;flex-direction:column;align-items:center;margin-bottom:1.7vh;gap:16px}
+.by span{writing-mode:vertical-rl;letter-spacing:.24em;font-size:clamp(18px,2.65vh,32px);text-shadow:0 1px 6px #000}
+.seal{display:grid;place-content:center;width:1.45em;height:2.56em;font:normal 16px/1.04 ink;border-radius:4px 2px 4px 2px;background:#af3225;box-shadow:inset 0 0 0 2px #af3225,inset 0 0 0 3px #ffc590a6;color:#ffe0b4;transform:rotate(-3deg)}
+.primary{display:flex;align-items:center;justify-content:center;gap:15px;color:var(--gold);letter-spacing:.23em;font-size:clamp(18px,2.3vh,26px);height:clamp(48px,6.6vh,72px);padding:0 1.42em 0 1.6em;border:1px solid #edcd8dc9;border-radius:100px;background:#0a2324a8;box-shadow:0 4px 28px #0003,inset 0 0 18px #f8d09f14;backdrop-filter:blur(10px);white-space:nowrap}
+.primary svg{width:1.63em;height:1.63em;stroke-width:1.13}
+.primary:hover,.round:hover{background:#493a26d9;border-color:var(--gold);transform:translateY(-2px)}
+.tools,#return{position:absolute;top:var(--edge);right:var(--edge);display:flex;gap:14px}
+.round{width:44px;height:44px;border:1px solid #ffeac68c;border-radius:50%;display:grid;place-items:center;background:#0e211f63;backdrop-filter:blur(13px);position:relative}
+.round:after{content:attr(aria-label);pointer-events:none;font-size:14px;position:absolute;top:calc(100% + 9px);white-space:nowrap;background:#101e1dc9;padding:6px 10px;border-radius:5px;opacity:0;transition:opacity .25s}
+@media(hover:hover){.round:hover:after{opacity:1}}
+#credit{position:absolute;bottom:4.2vh;right:var(--edge);letter-spacing:.22em;font-size:16px;display:flex;align-items:center;gap:11px;text-shadow:0 2px 5px #110b06;color:#fff2d8}
+#credit i{height:26px;width:26px;font:19px ink}
+#hud,#return,.sailing #opening,.sailing #cover{opacity:0;pointer-events:none}
+.sailing #hud,.sailing #return{opacity:1}
+.sailing #return,.sailing #hud button{pointer-events:auto}
+.sailing #shade{background:radial-gradient(ellipse 24% 59% at 0 32%,#04131478,transparent),linear-gradient(0deg,#0716149c,transparent 16%)}
+#return{right:auto;left:var(--edge);align-items:center;letter-spacing:.12em;font:24px ink;text-shadow:1px 2px 8px #000}
+#verse{display:flex;flex-direction:row-reverse;gap:.7em;position:absolute;left:6%;top:21%;font:clamp(22px,3.55vh,44px)/1.15 ink;letter-spacing:.12em;text-shadow:0 1px 8px #001310,1px 1px 3px #000}
+#verse span{writing-mode:vertical-rl}#verse span+span{margin-top:1.6em}
+#journey{position:absolute;bottom:4.4vh;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:22px;text-shadow:0 1px 6px #000}
+#route{display:flex;gap:clamp(18px,3.8vw,74px);position:relative}
+#route:before,#progress{content:"";position:absolute;top:7px;height:1px;left:24px;right:24px;background:#fff6da80}
+#progress{background:var(--gold);right:auto}
+#route button{color:#fffbebc4;letter-spacing:.16em;white-space:nowrap;font-size:17px;width:48px;text-shadow:0 1px 6px #000,1px 2px 3px #000;z-index:1}
+#route button:before{content:"";display:block;width:8px;height:8px;background:#34342c;border:1px solid #fff1ce;transform:rotate(45deg);margin:2px auto 11px}
+#route button.on,#route button:hover{color:#ffe1a6}
+#route button.on:before{background:#ffe3a6;outline:1px solid #ffe5ac;outline-offset:3px;box-shadow:0 0 13px 3px #ffb64e}
+#action{position:absolute;bottom:4.2vh;left:var(--edge);font-size:17px;height:44px;gap:10px;padding:0 18px;letter-spacing:.13em}
+#hint{position:absolute;left:50%;bottom:16%;transform:translateX(-50%);white-space:nowrap;font-size:16px;padding:11px 22px;letter-spacing:.08em;border-radius:36px;background:#0d201eaa;backdrop-filter:blur(12px);opacity:0;transition:opacity .7s}
+dialog{padding:0;outline:none;width:min(470px,91vw);background:linear-gradient(145deg,#1c3735f5,#0f201ff5);color:var(--cream);border:1px solid #f6d09785;border-radius:15px;text-align:center;box-shadow:0 10px 100px #0006}
+dialog::backdrop{background:#07141173;backdrop-filter:blur(8px)}
+#close{position:absolute;right:18px;top:18px;width:35px;height:35px}
+h2{font:44px ink;letter-spacing:.12em;margin:40px 0 8px}small{letter-spacing:.3em;color:var(--gold);font-size:17px}
+#fullPoem{margin:22px auto;line-height:2.2;letter-spacing:.05em;font-size:clamp(16px,4.8vw,21px)}
+#details{margin:24px auto 30px;border-top:1px solid #ffeab544;width:85%;padding-top:18px;color:#f4e6cb;line-height:1.8;font-size:16px}
+@media(max-aspect-ratio:1/1){
+#cover{object-position:56% center}#opening{left:22%;top:19%;gap:4vh}h1{font-size:min(15vw,10vh)}.by span{font-size:17px}.primary{font-size:16px;padding:0 16px;gap:8px}#credit{font-size:14px;bottom:3.2vh}
+#verse{left:5%;font-size:22px}#journey{bottom:11%;gap:15px}#action{bottom:2.4vh;font-size:15px}#hint{font-size:13px;bottom:21%}#return{font-size:0}.tools{gap:8px}.round{width:38px;height:38px}#route button{font-size:15px}
+}
+@media(max-height:580px){#opening{top:10%;gap:3vh}h1{font-size:13vh}.by{gap:8px}.by span{font-size:15px}.primary{height:40px;font-size:15px}#verse{font-size:4.8vh}#hint{bottom:22%;font-size:14px}.round{width:36px;height:36px}#route{gap:12px}#credit{font-size:13px}#action{font-size:14px;padding:0 8px;height:36px}#return{font-size:0}}
+body:not(.sailing) #view{display:none}
+.clear #hud,.clear #return,.clear .tools button:not(#view),.clear #shade{visibility:hidden;opacity:0}
+.clear #view{position:fixed;right:var(--edge);top:var(--edge);opacity:.28}
+.clear #view:hover,.clear #view:focus-visible{opacity:1}
+.clear #stage{cursor:default}
+@media(max-width:365px){#opening{left:25%}}
+</style></head>
+<body>
+<canvas id="stage"></canvas><img id="cover" alt="秋日西湖，落霞映照石桥，莲花簇拥着归舟"><div id="shade"></div><canvas id="dust"></canvas>
+<div id="opening">
+<div id="inscription"><div class="by"><span>宋 · 林逋</span><i class="seal">孤<br>山</i></div><h1>湖上晚归</h1></div>
+<button class="primary" id="enter"><svg viewBox="0 0 36 32"><path d="M2 18q16 4 32-1l-5 6H9zM10 19q1-11 7-11h5q5 0 6 10m-7-10q-4 1-5 11M6 26q4 2 9 0t9 0 8 0M4 9l9 11"/></svg>泛舟入境</button>
+</div>
+<div id="hud" class="screen"><div id="verse"></div>
+<div id="journey"><button class="round" id="play"></button><div id="route"><div id="progress"></div><button>枕舟</button><button>秋桥</button><button>红蕖</button><button>归庐</button></div></div>
+<button class="primary" id="action"></button><div id="hint" role="status"></div>
+</div>
+<div id="credit"><i class="seal">贾</i>贾伯斯制作</div>
+<button id="return" aria-label="返回题画"><span class="round" aria-label="返回"><svg viewBox="0 0 24 24"><path d="m14 5-7 7 7 7"/></svg></span>湖上晚归</button>
+<div class="tools"><button class="round" id="view"></button><button class="round" id="sound"></button><button class="round" id="poem" aria-label="赏读全诗"><svg viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg></button><button class="round" id="wide"></button></div>
+<div id="veil"></div>
+<dialog id="paper"><button id="close" class="round" aria-label="合上"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button><h2>湖上晚归</h2><small>宋 · 林逋</small>
+<div id="fullPoem">卧枕船舷归思清，望中浑恐是蓬瀛。<br>桥横水木已秋色，寺倚云峰正晚晴。<br>翠羽湿飞如见避，红蕖香袅似相迎。<br>依稀渐近诛茅地，鸡犬林萝隐隐声。</div>
+<div id="details">拖动画面环顾，轻点湖水泛起涟漪<br>按 ↑ ↓ 前进后退，空格启停，按 R 回正<br>点选景名换景，按 H 隐藏或显示界面</div>
+</dialog>
+<script>@THREE@</script>
+<script>const media=@ASSETS@;
+@CODE@
+</script>
+<!-- @LICENSE@ -->
+</body></html>

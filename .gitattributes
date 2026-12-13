@@ -1,0 +1,7 @@
+* text=auto eol=lf
+index.html -text -diff
+assets/three.js -text -diff
+*.ttf binary
+*.ogg binary
+*.png binary
+*.jpg binary
