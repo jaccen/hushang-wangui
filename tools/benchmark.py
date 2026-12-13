@@ -5,7 +5,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-PAGE = Path(__file__).resolve().parents[1] / "index.html"
+PAGE = Path(__file__).resolve().parents[1] / "offline.html"
 
 MEASURE = """
 async () => {
@@ -81,8 +81,7 @@ if __name__ == "__main__":
             page = browser.new_page(viewport={"width": 1920, "height": 1080}, device_scale_factor=1)
             page.set_default_timeout(90000)
             page.goto(PAGE.as_uri())
-            page.click("#enter")
-            page.wait_for_function("active && ready")
+            page.wait_for_function("active && live")
             page.evaluate("play(false);speed=0;distance=19")
             page.wait_for_timeout(1300)
             result = page.evaluate(MEASURE)

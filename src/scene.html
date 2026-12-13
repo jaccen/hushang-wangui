@@ -1,5 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+@ENTRY@
+<link rel="icon" href="data:,">
 <title>湖上晚归 · 林逋 ｜ 贾伯斯制作</title>
 <style>
 @font-face{font-family:ink;src:url(@FONT@)}
@@ -9,8 +11,14 @@ body{margin:0;background:#132322;color:var(--cream);font:16px "STKaiti","KaiTi",
 button{cursor:pointer;padding:0;color:inherit;background:none;border:none;font:inherit;transition:background .35s,transform .35s,color .35s,border-color .35s}
 button:focus-visible{outline:2px solid var(--gold);outline-offset:5px}
 svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.45;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
-.screen,#stage,#veil,#dust,#cover,#shade{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-#stage{pointer-events:auto;cursor:grab}#stage:active{cursor:grabbing}
+.screen,#views,#stage,#veil,#dust,#cover,#shade{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#views{overflow:hidden}
+#views img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;will-change:transform;opacity:0;transition:opacity 1.2s}
+#views img.visible{opacity:1}
+#stage{pointer-events:auto;cursor:grab;opacity:0;transition:opacity .7s}
+body.live #stage{opacity:1}
+body.live #views{visibility:hidden;transition:visibility 0s .75s}
+body.starting #opening,body.starting #cover{visibility:hidden}#stage:active{cursor:grabbing}
 #cover{object-fit:cover;object-position:50% 50%;transition:opacity 1.15s}
 #shade{background:linear-gradient(90deg,#04131499,transparent 42%),linear-gradient(0deg,#0413128c,transparent 21%);transition:opacity .8s}
 #veil{background:#0d1919;opacity:0;transition:opacity .35s}
@@ -65,7 +73,8 @@ body:not(.sailing) #view{display:none}
 .clear #stage{cursor:default}
 @media(max-width:365px){#opening{left:25%}}
 </style></head>
-<body>
+<body class="starting">
+<div id="views" aria-hidden="true"></div>
 <canvas id="stage"></canvas><img id="cover" alt="秋日西湖，落霞映照石桥，莲花簇拥着归舟"><div id="shade"></div><canvas id="dust"></canvas>
 <div id="opening">
 <div id="inscription"><div class="by"><span>宋 · 林逋</span><i class="seal">孤<br>山</i></div><h1>湖上晚归</h1></div>

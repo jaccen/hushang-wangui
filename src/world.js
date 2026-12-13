@@ -4,7 +4,7 @@ const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)), smooth=x=>clamp(x)**2*(3-2*c
 let seed=38214;
 function rnd(){seed=(1664525*seed+1013904223)>>>0;return seed/4294967296}
 const pick=a=>a[Math.floor(rnd()*a.length)], mix=(a,b,t)=>a+(b-a)*t;
-$('cover').src=media.cover;
+
 let active=false, running=false, distance=0, current=-1, time=0, yaw=0, pitch=0, turning=0, tilt=0, step=0, side=0, busy=false, speed=0, ready=false, ended=false;
 let renderer,scene,camera,mirror,reflection,water,sky,boat,bird,wings=[],flowers,worldTime={value:0},rings=Array.from({length:5},()=>new T.Vector3(0,0,-50)),ringId=0;
 let flight=-10, flyDir=1,birdZ=0,birdX=0, fall=0;
@@ -37,8 +37,9 @@ function painting(w,h,fn){
  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.wrapT=map.wrapS=T.RepeatWrapping;map.anisotropy=4;return map
 }
 const textures={};
-async function init(){
- renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
+async function init(context){
+ renderer=new T.WebGLRenderer({canvas,context,antialias:true,powerPreference:'high-performance'});
+ renderer.debug.onShaderError=()=>{throw new Error("Shader compilation failed")};
  scene=new T.Scene();scene.fog=new T.FogExp2(0xeec295,.0097);
  camera=new T.PerspectiveCamera(56,1,.04,320);mirror=camera.clone();
  reflection=new T.WebGLRenderTarget(960,540);
@@ -47,6 +48,7 @@ async function init(){
  await Promise.all(['lake','shore','home','bow','rock','wall','wood'].map(async k=>{
   let tex=await new T.TextureLoader().loadAsync(media[k]);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;textures[k]=tex;
  }));
+ if(failed)return;
  for(let name of ['rock','wall','wood']){
   textures[name].wrapT=textures[name].wrapS=T.RepeatWrapping
  }
@@ -146,7 +148,7 @@ async function init(){
  environment();bridge();garden();kingfisher();
  boat=mesh(new T.PlaneGeometry(2,1),basic({map:textures.bow,transparent:true,depthTest:false,fog:false}),0,0,0);
  boat.renderOrder=12;
- resize();ready=true;
+ resize();
 }
 function grove(x,z,w,h,rotation=0,flip=false,key='shore',base=-.12,tint=0xffffff){
  // Preserve partial leaf coverage at sub-pixel scales. The same layers appear in the reflection.
@@ -417,14 +419,105 @@ function kingfisher(){
  bird.scale.setScalar(1.32);bird.visible=false
 }
 function ripple(x,z){rings[ringId++%5].set(x,z,time)}
+// The same journey runs during startup, without WebGL, and after a lost context.
+const marks=Object.keys(media.views).map(Number).sort((a,b)=>a-b);
+const stills=new Map();
+let shown=null,live=false,failed=false;
+function getView(n){
+ if(!stills.has(n)){
+  const img=new Image();
+  img.alt='';img.decoding='async';img.src=media.views[n];
+  stills.set(n,img)
+ }
+ return stills.get(n)
+}
+function renderViews(dt){
+ const d=distance;
+ let i=0;
+ while(i+1<marks.length&&d>=marks[i+1])i++;
+ const img=getView(marks[i]);
+ if(img.complete&&img.naturalWidth&&img!==shown){
+  const old=shown;shown=img;
+  $('views').appendChild(img);
+  if(old){
+   // Keep the old image opaque until the new one has finished fading in.
+   img.classList.remove('visible');
+   void img.offsetWidth;
+   setTimeout(()=>{if(shown!==old)old.remove()},1300)
+  }
+  img.classList.add('visible');
+  if(i+1<marks.length)getView(marks[i+1])
+ }
+ if(!shown)return;
+ turning=mix(turning,yaw,1-Math.exp(-dt*5));tilt=mix(tilt,pitch,1-Math.exp(-dt*5));
+ const phase=clamp((d-marks[i])/((marks[i+1]||81)-marks[i]));
+ const x=-turning*7-side*1.2, y=tilt*13+sin(time*1.26)*.32;
+ shown.style.transform='translate('+x+'%,'+y+'%) scale('+(1.06+phase*.14+abs(x)*.02+abs(y)*.02)+')'
+}
+function useViews(error){
+ if(failed)return;
+ failed=true;live=false;
+ for(const r of rings)r.z=-50;
+ document.body.classList.remove('live');
+ if(error)console.warn('已使用兼容画面',error);
+ renderViews(0);
+ if(renderer){renderer.dispose();renderer=null}
+}
+canvas.addEventListener('webglcontextlost',()=>useViews());
+function drawScene(dt){
+ if(!live){renderViews(dt);return}
+ try{renderWorld(dt)}catch(error){useViews(error)}
+}
+async function startRenderer(){
+ if(new URLSearchParams(location.search).get('lite')==='1')return;
+ try{
+  const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'high-performance'});
+  if(!gl)return;
+  await init(gl);
+  if(failed||gl.isContextLost())return;
+  for(const r of rings)r.z=-50;
+  renderWorld(0);
+  if(gl.isContextLost()||failed)return;
+  live=true;document.body.classList.add('live')
+ }catch(error){useViews(error)}
+}
+function viewEffects(ctx,w,h){
+ for(const r of rings){
+  const age=(time-r.z)/2.6;
+  if(age<0||age>=1)continue;
+  ctx.save();ctx.translate(r.x*w,r.y*h);ctx.scale(1,.23);
+  const size=Math.min(w,h)*.21;
+  for(let j=0;j<3;j++){
+   const radius=(age-j*.11)*size;
+   if(radius<=0)continue;
+   ctx.beginPath();ctx.arc(0,0,radius,0,tau);
+   ctx.lineWidth=2.6;ctx.strokeStyle='rgba(48,54,41,'+(.5*(1-age))+')';ctx.stroke();
+   ctx.translate(0,-3);ctx.strokeStyle='rgba(255,240,184,'+(.88*(1-age))+')';ctx.stroke()
+  }
+  ctx.restore()
+ }
+ const ft=time-flight;
+ if(ft<0||ft>3.6)return;
+ ctx.save();
+ ctx.translate(w*(.49+flyDir*(ft*.23-.21)),h*(.63-.15*ft+.014*sin(9*ft)));
+ const s=Math.min(w,h)*.0027/(1+.45*ft);
+ ctx.scale(flyDir*s,s);
+ ctx.fillStyle='#07555e';ctx.beginPath();ctx.ellipse(0,0,12,5,-.2,0,tau);ctx.fill();
+ ctx.fillStyle='#e19c43';ctx.beginPath();ctx.ellipse(4,2,7,3,-.23,0,tau);ctx.fill();
+ ctx.fillStyle='#053c4b';ctx.beginPath();ctx.arc(9,-4,5,0,tau);ctx.fill();
+ ctx.beginPath();ctx.moveTo(11,-6);ctx.lineTo(25,-6);ctx.lineTo(11,-3);ctx.fill();
+ ctx.fillStyle='#23949d';ctx.scale(1,sin(ft*43));
+ ctx.beginPath();ctx.moveTo(3,0);ctx.quadraticCurveTo(-4,-16,-23,-21);
+ ctx.quadraticCurveTo(-18,-5,-6,1);ctx.fill();ctx.restore()
+}
 function fly(){
- flight=time;flyDir=cos(time*1.1)>0?1:-1;birdX=camera.position.x+sin(turning)*5;birdZ=camera.position.z-5;
- ripple(birdX-2.5*flyDir,birdZ);chirp()
+ flight=time;flyDir=cos(time*1.1)>0?1:-1;birdX=(live?camera.position.x:path(distance))+sin(turning)*5;birdZ=-distance-5;
+ if(live)ripple(birdX-2.5*flyDir,birdZ);else ripple(.48,.62);chirp()
 }
 function resize(){
  const w=innerWidth,h=innerHeight;
  $('dust').width=w;$('dust').height=h;
- if(!renderer)return;
+ if(!renderer||!camera||!reflection)return;
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.65,Math.sqrt(2400000/(w*h))));
  renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w/h<1?68:Math.max(44,Math.min(58,96*h/w));camera.updateProjectionMatrix();
  let scale=Math.min(renderer.getPixelRatio(),1680/w,Math.sqrt(1850000/(w*h)));reflection.setSize(Math.ceil(w*scale),Math.ceil(h*scale))
@@ -463,6 +556,7 @@ function renderWorld(dt){
 const particles=Array.from({length:68},()=>[rnd(),rnd(),rnd(),rnd()]);
 function dust(){
  const c=$('dust'),ctx=c.getContext('2d'),w=c.width,h=c.height;ctx.clearRect(0,0,w,h);
+ if(active&&!live)viewEffects(ctx,w,h);
  for(let [a,b,k,m] of particles){
   const t=time+30*m;
   ctx.save();
@@ -483,7 +577,7 @@ function dust(){
 let audio,master,soundOn=false,chosen=false,samples={},melody=0,echo,homeLast=-20;
 function initSound(){
  if(!audio){
- audio=new AudioContext();master=audio.createGain();master.gain.value=0;master.connect(audio.destination);
+ audio=new (window.AudioContext||window.webkitAudioContext)();master=audio.createGain();master.gain.value=0;master.connect(audio.destination);
  const delay=audio.createDelay(),gain=audio.createGain();delay.delayTime.value=.36;gain.gain.value=.19;
  delay.connect(gain);gain.connect(delay);gain.connect(master);echo=delay;
  const buf=audio.createBuffer(2,audio.sampleRate*9,audio.sampleRate);
@@ -492,7 +586,7 @@ function initSound(){
   for(let j=0;j<a.length;j++){n=.955*n+.045*(Math.random()*2-1);a[j]=n*(.31+.09*sin(j*tau*4/a.length)+.13*sin(j*tau*7/a.length))}
  }
  const wind=audio.createBufferSource();wind.buffer=buf;wind.loop=true;wind.connect(master);wind.start();
- for(let k of ['dog','rooster'])if(media[k])fetch(media[k]).then(r=>r.arrayBuffer()).then(v=>audio.decodeAudioData(v)).then(v=>samples[k]=v);
+ for(let k of ['dog','rooster'])if(media[k])fetch(media[k]).then(r=>r.arrayBuffer()).then(v=>audio.decodeAudioData(v)).then(v=>samples[k]=v).catch(()=>{});
  setInterval(()=>{
   if(!soundOn||document.hidden)return;
   const notes=[196,293.66,392,440,0,369.99,293.66,220,0,164.81,220,293.66,0,246.94,196,0];
@@ -502,7 +596,7 @@ function initSound(){
   if(active&&distance<68&&rnd()>.73)chirp()
  },2350)
  }
- audio.resume()
+ audio.resume().catch(()=>{});
 }
 function note(freq,end,volume,life,wait=0,kind='sine'){
  if(!soundOn)return;let o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+wait;
@@ -525,12 +619,21 @@ function hearth(){
 }
 const icon=(id,label,d)=>{let b=$(id);b.setAttribute('aria-label',label);b.innerHTML='<svg viewBox="0 0 24 24"><path d="'+d+'"/></svg>'};
 function sound(v){
+ if(v){
+  try{initSound()}catch{v=false;audio=null}
+ }
  soundOn=v;
- if(v)initSound();
  if(audio)master.gain.setTargetAtTime(v?.84:0,audio.currentTime,.16);
  icon('sound',v?'关闭声音':'开启声音',v?'M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4':'M3 10v4m4-8v12m5-15v5m0 8v5m5-14v6m4-3v4M3 3l18 18');
  if(v)pluck(293.66,.083)
 }
+// Browsers may block sound before a real user gesture. Never block sailing on audio.
+function unlock(e){
+ if(!active||chosen||$('sound').contains(e.target))return;
+ chosen=true;sound(true)
+}
+document.addEventListener('pointerup',unlock,true);
+document.addEventListener('keydown',unlock,true);
 sound(false);$('sound').onclick=()=>{chosen=true;sound(!soundOn)};
 function clearView(value){
  document.body.classList.toggle('clear',value);
@@ -559,7 +662,7 @@ function chapter(){
  current=n;
  tabs.forEach((tab,i)=>tab.classList.toggle('on',n===i));
  $('verse').innerHTML=parts[n].map(x=>'<span>'+x+'</span>').join('');
- $('verse').animate([{opacity:0,transform:'translateY(15px)'},{opacity:1,transform:'none'}],{duration:1300});
+ if($('verse').animate)$('verse').animate([{opacity:0,transform:'translateY(15px)'},{opacity:1,transform:'none'}],{duration:1300});
  $('action').textContent=['轻叩船舷','摇落秋叶','惊起翠羽','静听鸡犬'][n];
  pluck([196,220,293.66,246.94][n],.065);
  if(n===2)fly();
@@ -580,24 +683,23 @@ $('play').onclick=toggle;
 $('action').onclick=()=>{
  if(ended){travel(0,true);return}
  if(current===0){
-  ripple(camera.position.x-1.18,-distance-3.25);note(195,86,.12,.29,0,'triangle');note(307,147,.06,.22,.27,'triangle');drip()
+  if(live)ripple(camera.position.x-1.18,-distance-3.25);else ripple(.34,.72);
+  note(195,86,.12,.29,0,'triangle');note(307,147,.06,.22,.27,'triangle');drip()
  }else if(current===1){fall=45;pluck(392,.075)}
  else if(current===2)fly();
  else {if(!soundOn){chosen=true;sound(true)}homeLast=-20;hearth();hint("林萝深处，鸡犬相闻。")}
 };
-$('enter').onclick=async()=>{
- if(busy)return;busy=true;
- if(!chosen&&!soundOn)sound(true);
- if(!ready){
-  $('enter').lastChild.nodeValue='正在入境';
-  try{await init()}catch(e){console.error(e);$('enter').lastChild.nodeValue='重新入境';$('details').textContent='请开启浏览器的 WebGL 图形加速后重新进入。';$('paper').showModal();busy=false;return}
- }
- $('enter').lastChild.nodeValue='泛舟入境';
+function enter(automatic=false){
+ if(busy)return;
+ if(!automatic&&!chosen&&!soundOn)sound(true);
+ ready=true;
  active=true;distance=0;ended=false;speed=0;current=-1;resetView();flight=-20;turning=tilt=0;
- play(true);renderWorld(0);document.body.classList.add('sailing');$('opening').inert=true;$('hud').inert=false;$('return').inert=false;chapter();busy=false;
- hint('拖动环顾　·　点水起波　·　空格停舟')
-};
+ play(true);drawScene(0);document.body.classList.add('sailing');$('opening').inert=true;$('hud').inert=false;$('return').inert=false;chapter();busy=false;
+ hint(automatic?'拖动环顾　·　轻触画面开启声音':'拖动环顾　·　点水起波　·　空格停舟')
+}
+$('enter').onclick=()=>enter();
 $('return').onclick=()=>{
+ if(!$('cover').hasAttribute('src'))$('cover').src=media.cover;
  active=false;clearView(false);play(false);document.body.classList.remove('sailing');$('hud').inert=true;$('return').inert=true;$('opening').inert=false;
 };
 $('hud').inert=true;$('return').inert=true;
@@ -614,6 +716,12 @@ canvas.onpointermove=e=>{
 canvas.onpointercancel=()=>drag=null;
 canvas.onpointerup=e=>{
  if(!drag)return;let moved=Math.hypot(e.clientX-drag.x,e.clientY-drag.y);drag=null;if(moved>6)return;
+ if(!live){
+  const x=e.clientX/innerWidth,y=e.clientY/innerHeight;
+  if(y>.42&&distance<70){ripple(x,y);drip();if(current===2&&time-flight>2.5)fly()}
+  else if(current===3)hearth();else fly();
+  return
+ }
  const ray=new T.Raycaster();ray.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),camera);
  const p=ray.ray.intersectPlane(new T.Plane(vector(0,1,0),0),new T.Vector3());
  if(p&&p.distanceTo(camera.position)<49&&-p.z<82){
@@ -632,7 +740,7 @@ document.onkeydown=e=>{
 };
 document.onkeyup=e=>delete keys[e.code];
 window.onblur=()=>Object.keys(keys).forEach(k=>delete keys[k]);
-document.onvisibilitychange=()=>{if(audio){if(document.hidden)audio.suspend();else audio.resume()}};
+document.onvisibilitychange=()=>{if(audio){if(document.hidden)audio.suspend().catch(()=>{});else audio.resume().catch(()=>{}).catch(()=>{});}};
 let prev=performance.now();
 function frame(now){
  requestAnimationFrame(frame);
@@ -655,7 +763,10 @@ function frame(now){
  if(ended&&distance<stops[4]-.01){ended=false;current=-1;play(false)}
  chapter();
  }
- renderWorld(dt)
+ drawScene(dt)
 }
+enter(true);
+document.body.classList.remove('starting');
 requestAnimationFrame(frame);
+requestAnimationFrame(()=>requestAnimationFrame(startRenderer));
 
