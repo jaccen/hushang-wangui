@@ -461,7 +461,7 @@ function renderViews(dt){
   for(const key of stills.keys()){
    if(Math.abs(marks.indexOf(key)-i)>1)stills.delete(key)
   }
-  if(i+1<marks.length&&!renderer&&img===stills.get(n))getView(marks[i+1])
+  if(i+1<marks.length&&!renderer&&!streaming&&img===stills.get(n))getView(marks[i+1])
  }
  if(!shown)return;
  turning=mix(turning,yaw,1-Math.exp(-dt*5));tilt=mix(tilt,pitch,1-Math.exp(-dt*5));
@@ -469,6 +469,83 @@ function renderViews(dt){
  const x=-turning*7-side*1.2, y=tilt*13+sin(time*1.26)*.22;
  const zoom=1.005+phase*.045+Math.max(abs(x),abs(y)-.22)*.02;
  shown.style.transform='translate('+x+'%,'+y+'%) scale('+zoom+')'
+}
+// Use the continuous camera pass when WebGL is unavailable. Both renderers
+// follow the same distance curve, including the slower walk along the pier.
+const sail=$('sail');
+const routeTime=d=>Math.min(d,66)/1.27+Math.max(0,d-66)/.92;
+// Video timestamps have finite precision. Keep an exact chapter seek on its boundary.
+const routeDistance=t=>Math.min(80.2,Math.round((Math.min(66,t*1.27)+Math.max(0,t-66/1.27)*.92)*10000)/10000);
+let motion=false,streaming=false,needSeek=false,blocked=false,compact=false;
+let retryTimer,manualUntil=0;
+function showMotion(value){
+ motion=value;
+ document.body.classList.toggle('motion',value)
+}
+function syncPlayback(){
+ if(!streaming)return;
+ if(!active||!running||document.hidden||$('paper').open||time<manualUntil){
+  if(!sail.paused)sail.pause();
+ }else if(sail.paused&&!blocked&&!sail.ended){
+  const request=sail.play();
+  if(request)request.catch(e=>{
+   if(e.name==='NotAllowedError'){blocked=true;showMotion(false)}
+  })
+ }
+}
+function seekRoute(){
+ if(!streaming)return;
+ if(sail.readyState===0){needSeek=true;return}
+ needSeek=false;
+ const target=routeTime(distance);
+ // Some static servers can only start a movie at zero. Keep the interactive
+ // views at the requested location instead of silently returning to the start.
+ if(sail.seekable.length&&target>sail.seekable.end(sail.seekable.length-1)+.1){
+  stopRoute();return
+ }
+ sail.currentTime=target;
+ syncPlayback()
+}
+function stopRoute(){
+ clearTimeout(retryTimer);
+ if(!streaming)return;
+ streaming=false;showMotion(false);sail.pause();sail.removeAttribute('src');sail.load()
+}
+function startRoute(small=!desktop||!media.sailHD){
+ if(live||streaming||!sail.canPlayType('video/mp4'))return;
+ streaming=true;compact=small;needSeek=true;blocked=false;
+ sail.muted=true;sail.src=small?media.sail:media.sailHD;
+ syncPlayback();
+ if(!small)retryTimer=setTimeout(()=>{if(!motion)reduceStream()},5500)
+}
+function reduceStream(){
+ const smaller=!compact;
+ stopRoute();
+ if(smaller)startRoute(true)
+}
+sail.onloadedmetadata=()=>{if(needSeek&&distance>.6)seekRoute();else needSeek=false};
+sail.onplaying=sail.onseeked=()=>{
+ if(!streaming||live||blocked||sail.readyState<2)return;
+ clearTimeout(retryTimer);
+ showMotion(true)
+};
+sail.onwaiting=()=>{
+ if(!streaming||!motion||sail.seeking)return;
+ clearTimeout(retryTimer);
+ retryTimer=setTimeout(()=>{if(streaming&&running&&sail.readyState<3)reduceStream()},compact?9000:3500)
+};
+sail.onerror=()=>{if(streaming)reduceStream()};
+function resumeRoute(){
+ if(streaming&&blocked){blocked=false;seekRoute()}
+}
+document.addEventListener('pointerup',resumeRoute,true);
+document.addEventListener('keydown',resumeRoute,true);
+document.addEventListener('visibilitychange',syncPlayback);
+function moveView(dt){
+ turning=mix(turning,yaw,1-Math.exp(-dt*5));tilt=mix(tilt,pitch,1-Math.exp(-dt*5));
+ const x=-turning*7-side*1.2,y=tilt*13;
+ const zoom=1+Math.max(abs(x),abs(y))*.02;
+ sail.style.transform='translate('+x+'%,'+y+'%) scale('+zoom+')'
 }
 function useViews(error){
  if(failed)return;
@@ -478,23 +555,26 @@ function useViews(error){
  if(error)console.warn('已使用兼容画面',error);
  renderViews(0);
  if(renderer){renderer.dispose();renderer=null}
+ startRoute()
 }
 canvas.addEventListener('webglcontextlost',()=>useViews());
 function drawScene(dt){
- if(!live){renderViews(dt);return}
+ if(!live){if(motion)moveView(dt);else renderViews(dt);return}
  try{renderWorld(dt)}catch(error){useViews(error)}
 }
 async function startRenderer(){
- if(lightMode)return;
+ if(lightMode){startRoute();return}
  try{
   const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'high-performance'});
-  if(!gl)return;
+  if(!gl){startRoute();return}
+  // Keep the voyage moving even on a slow texture download.
+  setTimeout(()=>{if(!live&&!failed)startRoute()},2200);
   await init(gl);
   if(failed||gl.isContextLost())return;
   for(const r of rings)r.z=-50;
   renderWorld(0);
   if(gl.isContextLost()||failed)return;
-  live=true;document.body.classList.add('live')
+  live=true;document.body.classList.add('live');stopRoute()
  }catch(error){useViews(error)}
 }
 function viewEffects(ctx,w,h){
@@ -672,7 +752,7 @@ function hint(text){
  $('hint').textContent=text;$('hint').style.opacity=1;clearTimeout(fadeTimer);fadeTimer=setTimeout(()=>$('hint').style.opacity=0,4300)
 }
 function play(v){
- running=v;
+ running=v;syncPlayback();
  icon('play',ended?'重游':v?'停留':'继续',ended?'M4 9A8 8 0 1 1 5 17M4 4v5h5':v?'M8 5v14M16 5v14':'M7 4l12 8-12 8z')
 }
 function chapter(){
@@ -693,7 +773,7 @@ function travel(where,auto){
  if(busy)return;
  busy=true;$('veil').style.opacity=1;
  setTimeout(()=>{
-  clearTimeout(fadeTimer);$('hint').style.opacity=0;distance=where;current=-1;ended=false;flight=-20;resetView();turning=tilt=0;speed=0;play(auto);chapter();
+  clearTimeout(fadeTimer);$('hint').style.opacity=0;distance=where;current=-1;ended=false;flight=-20;resetView();turning=tilt=0;speed=step=manualUntil=0;seekRoute();play(auto);chapter();
   $('veil').style.opacity=0;busy=false;
  },390)
 }
@@ -714,7 +794,7 @@ function enter(automatic=false){
  if(!automatic&&!chosen&&!soundOn)sound(true);
  ready=true;
  active=true;distance=0;ended=false;speed=0;current=-1;resetView();flight=-20;turning=tilt=0;
- play(true);drawScene(0);document.body.classList.add('sailing');$('opening').inert=true;$('hud').inert=false;$('return').inert=false;chapter();busy=false;
+ step=manualUntil=0;seekRoute();play(true);drawScene(0);document.body.classList.add('sailing');$('opening').inert=true;$('hud').inert=false;$('return').inert=false;chapter();busy=false;
  hint(automatic?'拖动环顾　·　轻触画面开启声音':'拖动环顾　·　点水起波　·　空格停舟')
 }
 $('enter').onclick=()=>enter();
@@ -749,33 +829,45 @@ canvas.onpointerup=e=>{
  }else if(current===3)hearth();else fly()
 };
 canvas.ondblclick=resetView;
-canvas.onwheel=e=>{if(active){play(false);step+=clamp(e.deltaY*.008,-1,1)}};
+canvas.onwheel=e=>{if(active&&!e.ctrlKey&&abs(e.deltaY)>1)step+=clamp(e.deltaY*.008,-1,1)};
 document.onkeydown=e=>{
  if(!active||$('paper').open)return;
  if(e.code==='Space'){e.preventDefault();if(!e.repeat)toggle();return}
  keys[e.code]=true;
- if(['KeyW','ArrowUp','KeyS','ArrowDown'].includes(e.code))play(false);
+
  if(e.code==='KeyR')resetView();
  if(e.code==='KeyH'&&!e.repeat)$('view').click()
 };
 document.onkeyup=e=>delete keys[e.code];
 window.onblur=()=>Object.keys(keys).forEach(k=>delete keys[k]);
-document.onvisibilitychange=()=>{if(audio){if(document.hidden)audio.suspend().catch(()=>{});else audio.resume().catch(()=>{}).catch(()=>{});}};
+document.onvisibilitychange=()=>{if(audio){if(document.hidden)audio.suspend().catch(()=>{});else audio.resume().catch(()=>{});}};
 let prev=performance.now();
 function frame(now){
  requestAnimationFrame(frame);
  const dt=Math.min((now-prev)*.001,.11);prev=now;time+=dt;
  fall=Math.max(0,fall-dt*14);dust();
- if(!active||!ready||$('paper').open)return;
+ if(!active||!ready)return;
+ if($('paper').open){if(streaming&&!sail.paused)sail.pause();return}
  if(!busy){
  const manual=(keys.ArrowUp||keys.KeyW?1:0)-(keys.ArrowDown||keys.KeyS?1:0);
  const steer=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);
  const maxSide=distance<69?1.16:.81;
  side=clamp(side+steer*dt*1.4,-maxSide,maxSide);
- let target=manual*3.6+(running?(distance>66?.92:1.27):0);
- speed=mix(speed,target,1-Math.exp(-dt*6));
- let wheel=step*(1-Math.exp(-dt*7));step-=wheel;
- let before=distance;distance=clamp(distance+dt*speed+wheel,0,stops[4]);
+ const before=distance,adjusting=manual||abs(step)>.012;
+ if(adjusting)manualUntil=time+.15;
+ const steering=time<manualUntil;
+ if(streaming&&(steering||sail.paused&&running&&!ended&&!blocked))syncPlayback();
+ if(streaming&&!blocked&&motion&&!steering){
+  // Use decoded playback time to keep the boat and the caption together.
+  if(!sail.seeking)distance=sail.ended?stops[4]:routeDistance(sail.currentTime);
+  speed=0
+ }else{
+  const target=manual*3.6+(running&&!steering?(distance>66?.92:1.27):0);
+  speed=mix(speed,target,1-Math.exp(-dt*6));
+  const wheel=step*(1-Math.exp(-dt*7));step-=wheel;
+  distance=clamp(distance+dt*speed+wheel,0,stops[4]);
+  if(streaming&&steering&&(!sail.seeking||manualUntil-time<=dt))seekRoute()
+ }
  if(before<69&&distance>=69)hint('舟已靠岸　·　沿栈桥步入林间');
  if(!ended&&distance>=stops[4]){
   ended=true;play(false);$('action').textContent='再游西湖';hint('归来，灯火已暖。');pluck(196,.089)

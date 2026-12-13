@@ -49,6 +49,12 @@ def build(refresh=False, offline=False):
     files["desktop"] = {str(n): resource(f"views/desktop/{n}.webp", "image/webp")
                         for n in VIEWS}
 
+    # The portable file embeds the compact route. Online desktop playback
+    # starts with the higher-resolution version when WebGL is unavailable.
+    files["sail"] = resource("sail-small.mp4", "video/mp4")
+    if not offline:
+        files["sailHD"] = "assets/sail.mp4"
+
     # The r160 distribution begins with a warning followed by a comma.
     # Keep the MIT header and make the remaining IIFE a standalone expression.
     three = (ASSETS / "three.js").read_text("utf-8")

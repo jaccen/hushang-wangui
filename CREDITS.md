@@ -6,7 +6,7 @@
 
 - `src/`、`tools/` 中的原创代码及相关说明采用 [MIT](LICENSE)。再分发代码时请保留版权声明及许可文本。
 - 以下五幅美术图由贾伯斯在制作本项目时借助生成式图像工具创作。贾伯斯对自有权利部分采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 授权，随附[许可全文](CC-BY-4.0.txt)。`docs/preview.jpg` 为互动场景截图，其中自有美术部分适用相同许可。
-- `assets/views/` 下的十组兼容模式场景图（含 desktop 目录中的 4K 版本）由本项目的实时场景渲染，其中的自有美术部分同样适用 CC BY 4.0。在线入口 `index.html` 和单文件 `offline.html` 使用上述代码和素材以及下方第三方资源。各部分沿用各自许可。
+- `assets/views/` 下的十组兼容模式场景图（含 desktop 目录中的 4K 版本）和 `assets/sail.mp4`、`assets/sail-small.mp4` 两个无声航行片段由本项目的实时场景渲染，其中的自有美术部分同样适用 CC BY 4.0。在线入口 `index.html` 和单文件 `offline.html` 使用上述代码和素材以及下方第三方资源。各部分沿用各自许可。
 
 | 文件 | 用途 |
 | --- | --- |
