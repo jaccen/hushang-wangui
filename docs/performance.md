@@ -10,7 +10,9 @@ C++ 可以编译为 WebAssembly 并与 JavaScript 协作。即使使用 C++ 编�
 
 参考 [MDN 的 WebAssembly 概念说明](https://developer.mozilla.org/en-US/docs/WebAssembly/Guides/Concepts)、[Three.js WebGLRenderer](https://threejs.org/docs/pages/WebGLRenderer.html) 和 [Emscripten WebGL 优化指南](https://emscripten.org/docs/optimizing/Optimizing-WebGL.html)。
 
-## 本机测试
+## 本机测试（历史版本）
+
+以下数据采用初版 1680 像素宽的倒影上限。新版桌面端已经提高上限，在 1080p 窗口下通常使用 1920 × 1080 的倒影。复测时请留意脚本输出的实际尺寸。
 
 Windows，Intel Iris Xe，Chromium 无头模式，ANGLE D3D11，1920 × 1080，设备像素比 1。暂停自动航行，保留水面动画。固定在桥前和荷塘两个位置，每处按原尺寸、半宽高、半宽高、原尺寸的顺序测试。每轮预热 18 帧，记录 90 个动画帧间隔和 91 对 GPU 绘制耗时。计时使用 WebGL2 的 EXT_disjoint_timer_query_webgl2 扩展。
 

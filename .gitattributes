@@ -6,3 +6,4 @@ assets/three.js -text -diff
 *.ogg binary
 *.png binary
 *.jpg binary
+*.webp binary

@@ -20,8 +20,10 @@ def test(browser, lite, url=None):
     assert not page.is_visible("#paper")
     if lite:
         assert page.evaluate("!live && !renderer && shown.naturalWidth > 0")
+        page.wait_for_function("shown.naturalWidth === (desktop ? 3840 : 1600)")
     else:
         page.wait_for_function("live", timeout=120000)
+        assert page.evaluate("canvas.width === 1280 && canvas.height === 720")
     page.keyboard.press("Space")
     page.wait_for_function("!running && samples.dog && samples.rooster")
     assert page.evaluate("soundOn")
@@ -41,7 +43,7 @@ def test(browser, lite, url=None):
         page.locator("#route button").nth(n).click()
         page.wait_for_function(f"!busy && current === {n}")
         if lite:
-            page.wait_for_function("shown === stills.get(stops[current]) && shown.naturalWidth > 0")
+            page.wait_for_function("shown === stills.get(stops[current]) && shown.naturalWidth === (desktop ? 3840 : 1600)")
         page.click("#action")
         page.wait_for_function(condition)
         if n == 1:

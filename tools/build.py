@@ -46,6 +46,9 @@ def build(refresh=False, offline=False):
     files["views"] = {str(n): (data_url if n == 0 else resource)(f"views/{n}.jpg", "image/jpeg")
                       for n in VIEWS}
 
+    files["desktop"] = {str(n): resource(f"views/desktop/{n}.webp", "image/webp")
+                        for n in VIEWS}
+
     # The r160 distribution begins with a warning followed by a comma.
     # Keep the MIT header and make the remaining IIFE a standalone expression.
     three = (ASSETS / "three.js").read_text("utf-8")

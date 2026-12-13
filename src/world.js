@@ -421,38 +421,54 @@ function kingfisher(){
 function ripple(x,z){rings[ringId++%5].set(x,z,time)}
 // The same journey runs during startup, without WebGL, and after a lost context.
 const marks=Object.keys(media.views).map(Number).sort((a,b)=>a-b);
-const stills=new Map();
+const stills=new Map(),previews=new Map();
+const lightMode=new URLSearchParams(location.search).get('lite')==='1';
+const desktop=!lightMode && matchMedia('(pointer:fine), (min-width:1024px)').matches;
 let shown=null,live=false,failed=false;
-function getView(n){
- if(!stills.has(n)){
+function getView(n,preview=false){
+ const store=preview?previews:stills;
+ if(!store.has(n)){
   const img=new Image();
-  img.alt='';img.decoding='async';img.src=media.views[n];
-  stills.set(n,img)
+  img.alt='';img.decoding='async';img.dataset.mark=n;
+  if(desktop&&!preview){
+   img.onerror=()=>{img.onerror=null;img.src=media.views[n]};
+   img.src=media.desktop[n]
+  }else img.src=media.views[n];
+  store.set(n,img)
  }
- return stills.get(n)
+ return store.get(n)
 }
 function renderViews(dt){
  const d=distance;
  let i=0;
  while(i+1<marks.length&&d>=marks[i+1])i++;
- const img=getView(marks[i]);
+ const n=marks[i];
+ let img=getView(n);
+ // Never hold the first frame or a chapter jump for a large download.
+ if(desktop&&(!img.complete||!img.naturalWidth)){
+  img=getView(n,true)
+ }
  if(img.complete&&img.naturalWidth&&img!==shown){
   const old=shown;shown=img;
   $('views').appendChild(img);
   if(old){
-   // Keep the old image opaque until the new one has finished fading in.
    img.classList.remove('visible');
    void img.offsetWidth;
-   setTimeout(()=>{if(shown!==old)old.remove()},1300)
+   setTimeout(()=>{if(shown!==old)old.remove()},650)
   }
   img.classList.add('visible');
-  if(i+1<marks.length)getView(marks[i+1])
+  // Keep only adjacent desktop views decoded and leave bandwidth for live textures.
+  for(const key of stills.keys()){
+   if(Math.abs(marks.indexOf(key)-i)>1)stills.delete(key)
+  }
+  if(i+1<marks.length&&!renderer&&img===stills.get(n))getView(marks[i+1])
  }
  if(!shown)return;
  turning=mix(turning,yaw,1-Math.exp(-dt*5));tilt=mix(tilt,pitch,1-Math.exp(-dt*5));
- const phase=clamp((d-marks[i])/((marks[i+1]||81)-marks[i]));
- const x=-turning*7-side*1.2, y=tilt*13+sin(time*1.26)*.32;
- shown.style.transform='translate('+x+'%,'+y+'%) scale('+(1.06+phase*.14+abs(x)*.02+abs(y)*.02)+')'
+ const phase=clamp((d-n)/((marks[i+1]||81)-n));
+ const x=-turning*7-side*1.2, y=tilt*13+sin(time*1.26)*.22;
+ const zoom=1.005+phase*.045+Math.max(abs(x),abs(y)-.22)*.02;
+ shown.style.transform='translate('+x+'%,'+y+'%) scale('+zoom+')'
 }
 function useViews(error){
  if(failed)return;
@@ -469,7 +485,7 @@ function drawScene(dt){
  try{renderWorld(dt)}catch(error){useViews(error)}
 }
 async function startRenderer(){
- if(new URLSearchParams(location.search).get('lite')==='1')return;
+ if(lightMode)return;
  try{
   const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'high-performance'});
   if(!gl)return;
@@ -518,9 +534,13 @@ function resize(){
  const w=innerWidth,h=innerHeight;
  $('dust').width=w;$('dust').height=h;
  if(!renderer||!camera||!reflection)return;
- renderer.setPixelRatio(Math.min(devicePixelRatio,1.65,Math.sqrt(2400000/(w*h))));
+ // Respect the physical display resolution on desktop, including OS scaling.
+ const budget=desktop?3840*2160:2400000;
+ const limit=renderer.capabilities.maxTextureSize;
+ renderer.setPixelRatio(Math.min(devicePixelRatio,desktop?3:1.65,limit/w,limit/h,Math.sqrt(budget/(w*h))));
  renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w/h<1?68:Math.max(44,Math.min(58,96*h/w));camera.updateProjectionMatrix();
- let scale=Math.min(renderer.getPixelRatio(),1680/w,Math.sqrt(1850000/(w*h)));reflection.setSize(Math.ceil(w*scale),Math.ceil(h*scale))
+ const scale=Math.min(renderer.getPixelRatio(),(desktop?2560:1680)/w,Math.sqrt((desktop?2560*1440:1850000)/(w*h)));
+ reflection.setSize(Math.ceil(w*scale),Math.ceil(h*scale))
 }
 addEventListener('resize',resize);resize();
 const aboveWater=[new T.Plane(vector(0,1,0),.001)];
